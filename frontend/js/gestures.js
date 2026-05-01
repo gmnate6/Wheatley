@@ -31,7 +31,36 @@ export function createSway() {
   };
 }
 
-export function createNod() {
+export function createJitter() {
+  let t = 1;
+  return {
+    update(dt, energy) {
+      energy += .3;
+      t += dt;
+      let damping = 5;
+      let large   = 30;
+      let small   = 5;
+      return {
+        'root.rotation.x': Math.sin(1/t * 100.0 * energy) * large * 1/(t**damping) * energy,
+        'root.rotation.y': Math.sin(1/t * 100.0 * energy) * small * 1/(t**damping) * energy,
+        'root.rotation.z': Math.sin(1/t * 80.0 * energy) * small * 1/(t**damping) * energy,
+
+        'axel_center_x_08.rotation.x': Math.sin(1/t * 100.0 * energy) * large * 1/(t**damping) * energy,
+        'axel_center_y_07.rotation.y': Math.sin(1/t * 100.0 * energy) * small * 1/(t**damping) * energy,
+        'axel_center_z_06.rotation.z': Math.sin(1/t * 90.0 * energy) * small * 1/(t**damping) * energy,
+
+        'eyelight_aimjoint_011.rotation.x': Math.sin(1/t * 100.0 * energy) * large * 1/(t**damping) * energy,
+        'eyelight_aimjoint_011.rotation.y': Math.sin(1/t * 100.0 * energy) * small * 1/(t**damping) * energy,
+        'eyelight_aimjoint_011.rotation.z': Math.sin(1/t * 80.0 * energy) * small * 1/(t**damping) * energy,
+
+        'brightness': Math.pow(1.2, -(t**2)) * 50 * energy,
+      };
+    }
+  };
+}
+
+
+export function createHeadNod() {
   let t = 1;
   return {
     update(dt, energy) {
@@ -144,9 +173,10 @@ export function createEyeFlicker() {
 
 export const GESTURE_REGISTRY = {
   none:       createNone,
-  nod:        createNod,
+  head_nod:   createHeadNod,
   head_shake: createHeadShake,
   roll_eye:   createRollEye,
+  jitter:     createJitter,
 };
 
 export function createGesture(name) {

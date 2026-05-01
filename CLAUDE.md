@@ -14,19 +14,22 @@ The system is split into two parts:
 
 ### Frontend Responsibilities
 - Load and render the Wheatley 3D model (Three.js)
-- Receive JSONL-streamed animation events from the backend (WebSocket)
-- Map high-level **emotions** and **gestures** to concrete 3D poses
-- Apply **energy-driven animation scaling** (transition speed, jitter, brightness, talking movement)
-- Display the result in real-time as each line arrives (no buffering)
-- Eventually: handle browser audio playback (for now, backend handles it)
+- Receive animation events from the backend (WebSocket): `{"pose": "...", "gesture": "...", "energy": 0.0–1.0}`
+- Map high-level **poses** and **gestures** to concrete 3D animation
+- Apply **energy-driven animation scaling** (transition speed, gesture amplitude, brightness)
+- Display the result in real-time as each event arrives
 
 ### Backend Responsibilities (not yet implemented)
 - Microphone input → speech-to-text
 - Pass text to LLM (Claude or GPT, abstracted)
-- Stream responses as **JSONL**, one structured event per line
-- Each event: `{"text": "...", "emotion": "...", "gesture": "...", "energy": 0.0–1.0, "pause_after_ms": ...}`
-- Send text to ElevenLabs for TTS
-- Stream audio level data to frontend (for visualization)
+- Receive JSONL stream from LLM — one structured event per line:
+  `{"text": "...", "pose": "...", "gesture": "...", "energy": 0.0–1.0, "pause_after_ms": ...}`
+- For each JSONL line:
+  1. Send `text` to ElevenLabs to get audio
+  2. Send `{"pose", "gesture", "energy"}` to frontend via WebSocket
+  3. Play the ElevenLabs audio on Pi speakers
+  4. Wait `pause_after_ms` before moving to the next segment
+- **Pipelining**: while segment N audio is playing, send segment N+1's text to ElevenLabs so audio is ready immediately with no gap between segments
 
 ### Why This Split?
 - Keeps frontend lightweight (30–60 FPS on Pi hardware)
@@ -37,17 +40,7 @@ The system is split into two parts:
 
 ### 1. Emotion Poses + Procedural Gestures (Frontend)
 
-The frontend interprets backend events into animation:
-
-```javascript
-{
-  "text": "I think you're wrong.",
-  "emotion": "nervous",
-  "gesture": "small_jitter",
-  "energy": 0.6,
-  "pause_after_ms": 150
-}
-```
+The frontend receives `{pose, gesture, energy}` from the backend and maps them to animation:
 
 **Pose** (e.g., `nervous`, `thinking`, `excited`):
 - The **base pose** from the predefined library (in `poses.js`)
@@ -69,26 +62,61 @@ The frontend interprets backend events into animation:
 
 Keep energy effects subtle—they modulate, not dominate.
 
-### 2. JSONL Streaming Protocol
+### 2. Data Flow
 
-Backend streams one JSON object per line. Frontend **must not wait** for the full response:
-
+**LLM → Backend** (JSONL stream, one object per line):
 ```
 {"text":"Right, okay...","pose":"thinking","gesture":"nod","energy":0.4,"pause_after_ms":120}
 {"text":"You've basically...","pose":"nervous","gesture":"none","energy":0.55,"pause_after_ms":180}
 {"text":"Which—honestly...","pose":"awkward","gesture":"head_shake","energy":0.45,"pause_after_ms":200}
 ```
 
-Each line arrives, animates immediately, then waits for the next. No queuing or buffering.
+**Backend → Frontend** (WebSocket, two message types):
+
+Segment event — sent just before audio plays:
+```json
+{"pose": "thinking", "gesture": "nod", "energy": 0.4}
+```
+
+State event — sent by backend logic, not driven by the LLM:
+```json
+{"state": "idle"}
+{"state": "listening"}
+{"state": "thinking"}
+```
+
+State poses are overridden immediately when a segment event arrives.
+
+**Backend sequencing per segment:**
+1. Receive JSONL line from LLM
+2. Send `text` to ElevenLabs (begin fetching audio for N+1 in parallel)
+3. Send `{pose, gesture, energy}` to frontend
+4. Play audio for this segment
+5. Wait `pause_after_ms`
+6. Advance to next segment (audio already ready due to pipelining)
+
+**State transitions (backend-driven):**
+- Nothing happening → send `{"state": "idle"}`
+- User starts speaking → send `{"state": "listening"}`
+- Audio received, waiting on LLM/ElevenLabs → send `{"state": "thinking"}`
+- First segment ready → segment events take over
+
+**Interruption handling (backend):**
+When user starts speaking mid-response:
+1. Stop audio playback immediately
+2. Cancel pending ElevenLabs requests
+3. Discard buffered LLM segments
+4. Send `{"state": "listening"}` to frontend
+
+Frontend just follows whatever message it receives — all interruption logic lives in the backend.
 
 ### 3. Pose Blending & Smoothness
 
 Poses blend smoothly over time (see `BLEND_SPEED` in `main.js`). Animation flow:
 
-1. **Receive new event** with pose + gesture + energy
+1. **Receive new event** with pose + gesture + energy from backend
 2. **Blend toward pose** using energy-scaled blend speed
 3. **Apply gesture overlay** (procedural) on top of the blended pose each frame
-4. **Respect pause**: After finishing the line, wait `pause_after_ms` before accepting the next event
 
 ### 4. Procedural Gestures (`js/gestures.js`)
 
@@ -154,10 +182,11 @@ Two layers of gesture run every frame and are merged additively on top of the bl
 
 Expected structure:
 - `backend/`: LLM interface (provider-agnostic, likely Python)
-- WebSocket server that streams JSONL to frontend
+- WebSocket server that sends `{pose, gesture, energy}` events to frontend
 - Microphone → speech-to-text pipeline
-- ElevenLabs TTS integration
-- Response generation and streaming logic
+- LLM JSONL streaming and parsing
+- ElevenLabs TTS integration with segment pipelining
+- Audio playback on Pi speakers with `pause_after_ms` timing
 
 ## Important Design Notes
 
@@ -178,33 +207,30 @@ The backend should abstract away the LLM provider:
   - Avoid redundant re-renders (use `requestAnimationFrame` efficiently)
   - Use GLTF/GLB for fast model loading (already done)
 
-### Audio Handling (Current vs. Future)
+### Audio Handling
 
-**Current (Backend-only)**:
-- Backend receives mic input, does speech-to-text
-- Backend calls TTS (ElevenLabs), plays audio on Pi speakers
-- Frontend receives animation events + optional audio-level data for visualization
-
-**Future (Browser Audio)**:
-- Backend may stream audio chunks to frontend over WebSocket
-- Frontend plays audio, syncs animation to audio timeline
-- More complex but enables real-time lip-sync and better control
-
-For now, keep the backend in control.
+The backend owns all audio:
+- Receives mic input, does speech-to-text
+- Streams LLM response as JSONL
+- Sends each segment's `text` to ElevenLabs; pipelines the next segment's request while current audio plays
+- Plays audio on Pi speakers
+- Sends `{pose, gesture, energy}` to frontend just before playing each segment
+- Frontend never handles audio
 
 ## Next Steps & Priorities
 
 1. **Backend Setup**:
    - Implement WebSocket server
    - Integrate LLM provider (start with Claude, abstract for GPT)
-   - Implement speech-to-text and ElevenLabs TTS
-   - Stream JSONL responses to frontend
+   - Implement speech-to-text
+   - Stream LLM JSONL, pipeline ElevenLabs TTS requests, play audio with `pause_after_ms` timing
+   - Send `{pose, gesture, energy}` to frontend per segment
 
 2. **WebSocket Integration (Frontend)**:
    - Connect to backend WebSocket
-   - Parse incoming JSONL events
+   - Handle both message types: segment events `{pose, gesture, energy}` and state events `{state}`
    - Drive `targetPose`, `gestureInstance`, and `currentEnergy` from events
-   - Respect `pause_after_ms` between lines
+   - State events set pose directly; segment events override state immediately
 
 3. **UI/UX Improvements**:
    - Hide/toggle the debug control panel for production display

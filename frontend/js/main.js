@@ -61,7 +61,7 @@ renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111111);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 10000);
 camera.position.set(80, 0, 0);
 
 const controls = new OrbitControls(camera, canvas);
@@ -182,37 +182,12 @@ function buildControls() {
   const btn = document.createElement('button');
   btn.textContent = 'Get Pose';
   btn.addEventListener('click', () => {
-    const state = wheatley.getState();
     const round = (v) => Math.round(v * 1000) / 1000;
-
-    const lines = [];
-
-    // Root transforms
-    lines.push(`  'root.rotation.x': ${round(state.rootAngles.x)},`);
-    lines.push(`  'root.rotation.y': ${round(state.rootAngles.y)},`);
-    lines.push(`  'root.rotation.z': ${round(state.rootAngles.z)},`);
-    lines.push(`  'root.position.x': ${round(state.rootOffsets.x / MODEL_POSITION_SCALE)},`);
-    lines.push(`  'root.position.y': ${round(state.rootOffsets.y / MODEL_POSITION_SCALE)},`);
-    lines.push(`  'root.position.z': ${round(state.rootOffsets.z / MODEL_POSITION_SCALE)},`);
-
-    // Bone transforms
-    for (const boneName in state.bones) {
-      const angles = state.boneAngles[boneName];
-      const offsets = state.boneOffsets[boneName];
-      if (angles) {
-        lines.push(`  '${boneName}.rotation.x': ${round(angles.x)},`);
-        lines.push(`  '${boneName}.rotation.y': ${round(angles.y)},`);
-        lines.push(`  '${boneName}.rotation.z': ${round(angles.z)},`);
-      }
-      if (offsets) {
-        lines.push(`  '${boneName}.position.x': ${round(offsets.x)},`);
-        lines.push(`  '${boneName}.position.y': ${round(offsets.y)},`);
-        lines.push(`  '${boneName}.position.z': ${round(offsets.z)},`);
-      }
-    }
-
-    lines.push(`  'brightness': ${round(state.eyeMaterial?.emissiveIntensity || 0)}`);
-
+    const entries = Object.entries(targetPose);
+    const lines = entries.map(([key, val], i) => {
+      const comma = i < entries.length - 1 ? ',' : '';
+      return `  '${key}': ${round(val)}${comma}`;
+    });
     const str = '{\n' + lines.join('\n') + '\n}';
     textarea.value = str;
     navigator.clipboard.writeText(str).catch(() => {});
@@ -368,6 +343,8 @@ window.addEventListener('resize', () => {
 
 (function animate() {
   requestAnimationFrame(animate);
+
+  if (!wheatley) return;
 
   const now = performance.now();
   const dt = Math.min((now - lastTime) / 1000, 0.1);
