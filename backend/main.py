@@ -64,7 +64,7 @@ async def main():
 
             play_index += 1
             print(f"[Audio] Playing segment {idx} ({play_index} played so far)")
-            await play_audio(audio)
+            await play_audio(audio, on_onset=lambda: broadcast({"onset": True}))
             print(f"[Audio] Done segment {idx}")
 
             pause_ms = segment.get("pause_after_ms", 0)

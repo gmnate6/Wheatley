@@ -171,6 +171,26 @@ export function createEyeFlicker() {
   };
 }
 
+export function createAmbientTalk() {
+  let velocity = 0;
+  let position = 0;
+  const stiffness = 50;
+  const damping = 20;
+  const impulseStrength = 100;
+
+  return {
+    impulse() {
+      velocity -= impulseStrength;
+    },
+    update(dt) {
+      const force = -stiffness * position - damping * velocity;
+      velocity += force * dt;
+      position += velocity * dt;
+      return { 'root.rotation.z': position };
+    }
+  };
+}
+
 export const GESTURE_REGISTRY = {
   none:       createNone,
   head_nod:   createHeadNod,

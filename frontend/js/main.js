@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadAndInitializeModel } from './wheatleyModel.js';
 import { getPose, listPoses } from './poses.js';
-import { createGesture, createEyeFlicker, createSway, GESTURE_REGISTRY } from './gestures.js';
+import { createGesture, createEyeFlicker, createSway, createAmbientTalk, GESTURE_REGISTRY } from './gestures.js';
 
 const DEV = false;
 const WS_URL = 'ws://localhost:8765';
@@ -40,6 +40,7 @@ const BLEND_SPEED = 0.08;
 let gestureInstance = createGesture('none');
 const ambientFlicker = createEyeFlicker();
 const ambientSway = createSway();
+const ambientTalk = createAmbientTalk();
 let currentEnergy = 0.5;
 let lastTime = performance.now();
 
@@ -177,7 +178,9 @@ function connectWebSocket() {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
 
-    if (msg.state !== undefined) {
+    if (msg.onset) {
+      ambientTalk.impulse();
+    } else if (msg.state !== undefined) {
       const pose = getPose(msg.state);
       if (pose) targetPose = { ...pose };
     } else if (msg.pose !== undefined) {
@@ -387,9 +390,10 @@ window.addEventListener('resize', () => {
   const gestureDelta = gestureInstance.update(dt, currentEnergy);
   const flickerDelta = ambientFlicker.update(dt);
   const swayDelta    = ambientSway.update(dt, currentEnergy);
+  const talkDelta    = ambientTalk.update(dt);
   const scaledPose = {};
   for (const [key, value] of Object.entries(currentPose)) {
-    const delta = (gestureDelta[key] ?? 0) + (flickerDelta[key] ?? 0) + (swayDelta[key] ?? 0);
+    const delta = (gestureDelta[key] ?? 0) + (flickerDelta[key] ?? 0) + (swayDelta[key] ?? 0) + (talkDelta[key] ?? 0);
     scaledPose[key] = key.startsWith('root.position.')
       ? (value + delta) * MODEL_POSITION_SCALE
       : value + delta;
