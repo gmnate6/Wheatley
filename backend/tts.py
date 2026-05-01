@@ -1,5 +1,9 @@
 import httpx
-from config import ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL
+from config import (
+    ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL,
+    ELEVENLABS_SPEED, ELEVENLABS_STABILITY, ELEVENLABS_SIMILARITY,
+    ELEVENLABS_STYLE, ELEVENLABS_SPEAKER_BOOST,
+)
 
 
 async def synthesize(text: str) -> bytes:
@@ -11,7 +15,13 @@ async def synthesize(text: str) -> bytes:
             json={
                 "text": text,
                 "model_id": ELEVENLABS_MODEL,
-                "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
+                "speed": ELEVENLABS_SPEED,
+                "voice_settings": {
+                    "stability": ELEVENLABS_STABILITY,
+                    "similarity_boost": ELEVENLABS_SIMILARITY,
+                    "style": ELEVENLABS_STYLE,
+                    "use_speaker_boost": ELEVENLABS_SPEAKER_BOOST,
+                },
             },
             timeout=30,
         )
