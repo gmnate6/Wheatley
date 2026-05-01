@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadAndInitializeModel } from './wheatleyModel.js';
 import { getPose, listPoses } from './poses.js';
+import { createGesture, createEyeFlicker, createSway, GESTURE_REGISTRY } from './gestures.js';
 
 const MODEL_POSITION_SCALE = 10;
 
@@ -32,6 +33,12 @@ let sliderElements = {};
 let currentPose = {};
 let targetPose = {};
 const BLEND_SPEED = 0.08;
+
+let gestureInstance = createGesture('none');
+const ambientFlicker = createEyeFlicker();
+const ambientSway = createSway();
+let currentEnergy = 0.5;
+let lastTime = performance.now();
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -309,6 +316,48 @@ function buildControls() {
   }
 
   panel.appendChild(poseButtonsContainer);
+
+  // Gesture controls
+  addHeading(panel, 'Gestures');
+
+  const energyRow = document.createElement('div');
+  energyRow.style.marginBottom = '8px';
+  const energyLabel = document.createElement('label');
+  energyLabel.textContent = 'Energy';
+  energyLabel.style.display = 'block';
+  energyLabel.style.marginBottom = '4px';
+  energyLabel.style.color = '#bbb';
+  const energySlider = document.createElement('input');
+  energySlider.type = 'range';
+  energySlider.min = 0;
+  energySlider.max = 1;
+  energySlider.step = 0.01;
+  energySlider.value = currentEnergy;
+  energySlider.style.width = '100%';
+  energySlider.style.accentColor = '#5af';
+  energySlider.addEventListener('input', () => {
+    currentEnergy = parseFloat(energySlider.value);
+  });
+  energyRow.append(energyLabel, energySlider);
+  panel.appendChild(energyRow);
+
+  const gestureButtonsContainer = document.createElement('div');
+  gestureButtonsContainer.style.display = 'grid';
+  gestureButtonsContainer.style.gridTemplateColumns = '1fr 1fr';
+  gestureButtonsContainer.style.gap = '6px';
+
+  for (const gestureName of Object.keys(GESTURE_REGISTRY)) {
+    const btn = document.createElement('button');
+    btn.textContent = gestureName;
+    btn.style.padding = '4px 0';
+    btn.style.fontSize = '11px';
+    btn.addEventListener('click', () => {
+      gestureInstance = createGesture(gestureName);
+    });
+    gestureButtonsContainer.appendChild(btn);
+  }
+
+  panel.appendChild(gestureButtonsContainer);
 }
 
 window.addEventListener('resize', () => {
@@ -320,18 +369,25 @@ window.addEventListener('resize', () => {
 (function animate() {
   requestAnimationFrame(animate);
 
+  const now = performance.now();
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+
   // Blend toward target pose
   blendPoses(currentPose, targetPose);
 
-  // Apply pose with scaling for root positions
+  // Apply gesture + ambient deltas on top of blended pose
+  const gestureDelta = gestureInstance.update(dt, currentEnergy);
+  const flickerDelta = ambientFlicker.update(dt);
+  const swayDelta    = ambientSway.update(dt, currentEnergy);
   const scaledPose = {};
   for (const [key, value] of Object.entries(currentPose)) {
-    if (key.startsWith('root.position.')) {
-      scaledPose[key] = value * MODEL_POSITION_SCALE;
-    } else {
-      scaledPose[key] = value;
-    }
+    const delta = (gestureDelta[key] ?? 0) + (flickerDelta[key] ?? 0) + (swayDelta[key] ?? 0);
+    scaledPose[key] = key.startsWith('root.position.')
+      ? (value + delta) * MODEL_POSITION_SCALE
+      : value + delta;
   }
+
   wheatley.applyPose(scaledPose);
   updateSliderFromPose(currentPose);
 

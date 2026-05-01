@@ -69,7 +69,7 @@ export const POSES = {
   'root.rotation.x': 6.6,
   'root.rotation.y': 0,
   'root.rotation.z': 0.7,
-  'root.position.x': 0,
+  'root.position.x': 1,
   'root.position.y': 0,
   'root.position.z': 0,
   'axel_center_y_07.rotation.x': 0,
