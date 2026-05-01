@@ -3,3 +3,5 @@ python-dotenv
 httpx
 websockets
 numpy
+pyaudio
+faster-whisper

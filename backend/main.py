@@ -3,78 +3,137 @@ from llm import ask, reset_history
 from tts import synthesize
 from audio import play_audio
 from ws_server import start_server, broadcast, wait_ready
+from stt import listen, start_interrupt_monitor, transcribe_raw
+
+
+async def handle_turn(user_input: str) -> str:
+    """Run one response turn with interruption support.
+
+    Stops playback the instant the user starts speaking, then waits for them
+    to finish before transcribing and returning the interrupt text.
+
+    Returns new user_input if interrupted, '' on normal completion.
+    """
+    print(f"You: {user_input}")
+    await broadcast({"state": "thinking"})
+
+    queue: asyncio.Queue = asyncio.Queue()
+    seg_count = 0
+
+    async def producer():
+        nonlocal seg_count
+        async for segment in ask(user_input):
+            seg_count += 1
+            print(f"[LLM] Segment {seg_count}: pose={segment.get('pose')} gesture={segment.get('gesture')} energy={segment.get('energy')} text={segment.get('text')!r}")
+            tts_task = asyncio.create_task(synthesize(segment["text"]))
+            await queue.put((segment, tts_task))
+        await queue.put(None)
+
+    async def playback():
+        prod_task = asyncio.create_task(producer())
+        play_count = 0
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                segment, tts_task = item
+                print(f"[TTS] Waiting for audio on segment {play_count + 1}...")
+                audio = await tts_task
+                print(f"[TTS] Got {len(audio)} bytes")
+
+                await broadcast({
+                    "pose": segment.get("pose", "idle"),
+                    "gesture": segment.get("gesture", "none"),
+                    "energy": segment.get("energy", 0.5),
+                })
+
+                play_count += 1
+                print(f"[Audio] Playing segment {play_count}")
+                await play_audio(audio, on_onset=lambda: broadcast({"onset": True}))
+                print(f"[Audio] Done segment {play_count}")
+
+                pause_ms = segment.get("pause_after_ms", 0)
+                if pause_ms > 0:
+                    await asyncio.sleep(pause_ms / 1000)
+        except asyncio.CancelledError:
+            prod_task.cancel()
+            try:
+                await prod_task
+            except asyncio.CancelledError:
+                pass
+            # cancel queued TTS tasks that will never play
+            while not queue.empty():
+                item = queue.get_nowait()
+                if isinstance(item, tuple):
+                    item[1].cancel()
+            raise
+        else:
+            await prod_task
+
+    play_task = asyncio.create_task(playback())
+    stop_monitor, speech_started, audio_ready = await start_interrupt_monitor()
+
+    # Race playback against the moment the user starts speaking
+    speech_wait = asyncio.create_task(speech_started.wait())
+    await asyncio.wait([play_task, speech_wait], return_when=asyncio.FIRST_COMPLETED)
+    speech_wait.cancel()
+
+    if speech_started.is_set():
+        # User started speaking — kill playback immediately
+        if not play_task.done():
+            play_task.cancel()
+            try:
+                await play_task
+            except asyncio.CancelledError:
+                pass
+
+        await broadcast({"state": "listening"})
+
+        # Monitor thread keeps recording until silence; wait for it
+        raw = await audio_ready
+        stop_monitor.set()
+
+        if raw:
+            print("[Main] Interrupted — transcribing...")
+            await broadcast({"state": "thinking"})
+            return await transcribe_raw(raw)
+        return ""
+    else:
+        # Normal completion — shut down the monitor
+        stop_monitor.set()
+        try:
+            await play_task
+        except asyncio.CancelledError:
+            pass
+        print("[Main] Response complete")
+        return ""
 
 
 async def main():
     server_task = asyncio.create_task(start_server())  # keep ref so GC doesn't collect it
     await wait_ready()
 
-    print("Wheatley CLI — type 'quit' to exit, 'reset' to clear history\n")
+    print("Wheatley ready — speak to begin\n")
     loop = asyncio.get_event_loop()
 
-    while True:
-        try:
-            user_input = await loop.run_in_executor(None, lambda: input("You: ").strip())
-        except (EOFError, KeyboardInterrupt):
-            print()
-            break
-
-        if not user_input:
-            continue
-        if user_input.lower() == "quit":
-            break
-        if user_input.lower() == "reset":
-            reset_history()
-            print("(history cleared)\n")
-            continue
-
-        print("[Main] Sending thinking state")
-        await broadcast({"state": "thinking"})
-
-        queue: asyncio.Queue = asyncio.Queue()
-        segment_index = 0
-
-        async def producer():
-            nonlocal segment_index
-            async for segment in ask(user_input):
-                segment_index += 1
-                print(f"[LLM] Segment {segment_index}: pose={segment.get('pose')} gesture={segment.get('gesture')} energy={segment.get('energy')} text={segment.get('text')!r}")
-                tts_task = asyncio.create_task(synthesize(segment["text"]))
-                await queue.put((segment_index, segment, tts_task))
-            await queue.put(None)
-
-        prod = asyncio.create_task(producer())
-
-        play_index = 0
+    try:
         while True:
-            item = await queue.get()
-            if item is None:
-                break
-            idx, segment, tts_task = item
-            print(f"[TTS] Waiting for audio on segment {idx}...")
-            audio = await tts_task
-            print(f"[TTS] Got {len(audio)} bytes for segment {idx}")
+            await broadcast({"state": "idle"})
 
-            ws_msg = {
-                "pose": segment.get("pose", "idle"),
-                "gesture": segment.get("gesture", "none"),
-                "energy": segment.get("energy", 0.5),
-            }
-            await broadcast(ws_msg)
+            def on_speech_start():
+                asyncio.run_coroutine_threadsafe(broadcast({"state": "listening"}), loop)
 
-            play_index += 1
-            print(f"[Audio] Playing segment {idx} ({play_index} played so far)")
-            await play_audio(audio, on_onset=lambda: broadcast({"onset": True}))
-            print(f"[Audio] Done segment {idx}")
+            user_input = await listen(on_speech_start=on_speech_start)
+            if not user_input:
+                continue
 
-            pause_ms = segment.get("pause_after_ms", 0)
-            if pause_ms > 0:
-                print(f"[Audio] Pausing {pause_ms}ms")
-                await asyncio.sleep(pause_ms / 1000)
+            # re-enters handle_turn if interrupted, exits when response completes normally
+            while user_input:
+                user_input = await handle_turn(user_input)
 
-        await prod
-        print("[Main] Response complete, sending idle state")
-        await broadcast({"state": "idle"})
+    except KeyboardInterrupt:
+        print()
 
     server_task.cancel()
     try:

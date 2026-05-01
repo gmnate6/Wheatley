@@ -58,9 +58,14 @@ async def play_audio(audio_bytes: bytes, on_onset=None) -> None:
                     await asyncio.sleep(delay)
                 await on_onset()
 
-        if on_onset and onsets:
-            await asyncio.gather(proc.wait(), fire_onsets())
-        else:
+        try:
+            if on_onset and onsets:
+                await asyncio.gather(proc.wait(), fire_onsets())
+            else:
+                await proc.wait()
+        except asyncio.CancelledError:
+            proc.kill()
             await proc.wait()
+            raise
     finally:
         os.unlink(tmp_path)
