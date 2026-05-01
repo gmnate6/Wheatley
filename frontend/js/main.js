@@ -1,0 +1,340 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadAndInitializeModel } from './wheatleyModel.js';
+import { getPose, listPoses } from './poses.js';
+
+const MODEL_POSITION_SCALE = 10;
+
+const BONE_CONTROLS = [
+  ['Model Rotation X',  'root',                  'x', -180, 180],
+  ['Model Rotation Y',  'root',                  'y', -180, 180],
+  ['Model Rotation Z',  'root',                  'z', -180, 180],
+  ['Model Position X',  'root',                  'x', -1, 1, 'translation'],
+  ['Model Position Y',  'root',                  'y', -1, 1, 'translation'],
+  ['Model Position Z',  'root',                  'z', -1, 1, 'translation'],
+
+  ['Eye H',             'axel_center_y_07',      'y', -60,  60],
+  ['Eye V',             'axel_center_x_08',      'x', -60,  60],
+  ['Eye Spin',          'axel_center_z_06',      'z', -180, 180],
+  ['Lid Upper Up/Down', 'eyelid_upper_main_061', 'z', -30,  30],
+  ['Lid Lower Up/Down', 'eyelid_lower_main_067', 'z', -30,  30],
+  ['Handle Upper',      'handle_upper_02',       'z', -90,  90],
+  ['Handle Lower',      'handle_lower_04',       'z', -90,  90],
+
+  ['Eye Retraction',         'eyeball_retract_09',    'x', -2, 0, 'translation'],
+
+  ['Eyelight X',        'eyelight_aimjoint_011', 'x', -45, 45],
+  ['Eyelight Y',        'eyelight_aimjoint_011', 'y', -45, 45],
+  ['Eyelight Z',        'eyelight_aimjoint_011', 'z', -45, 45],
+];
+
+let sliderElements = {};
+let currentPose = {};
+let targetPose = {};
+const BLEND_SPEED = 0.08;
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function blendPoses(current, target) {
+  for (const key in target) {
+    const a = current[key] ?? target[key];
+    const b = target[key];
+    current[key] = lerp(a, b, BLEND_SPEED);
+  }
+}
+
+const canvas = document.getElementById('screen');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111111);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(80, 0, 0);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.enableRotate = false;
+controls.enableZoom = false;
+controls.enablePan = false;
+controls.target.set(0, 0.5, 0);
+
+const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambient);
+
+const key = new THREE.DirectionalLight(0xffffff, 1.5);
+key.position.set(2, 4, 3);
+key.castShadow = true;
+scene.add(key);
+
+let wheatley;
+
+function addRow(panel, label, min, max, step, initial, onChange) {
+  const row = document.createElement('div');
+  row.className = 'ctrl-row';
+
+  const lbl = document.createElement('label');
+  lbl.textContent = label;
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = min;
+  slider.max = max;
+  slider.step = step;
+  slider.value = initial;
+
+  const num = document.createElement('input');
+  num.type = 'number';
+  num.min = min;
+  num.max = max;
+  num.step = step;
+  num.value = parseFloat(initial).toFixed(step < 0.1 ? 3 : 1);
+
+  slider.addEventListener('input', () => {
+    const v = parseFloat(slider.value);
+    num.value = v.toFixed(step < 0.1 ? 3 : 1);
+    onChange(v);
+  });
+
+  num.addEventListener('change', () => {
+    const clamped = Math.max(min, Math.min(max, parseFloat(num.value) || 0));
+    num.value = clamped.toFixed(step < 0.1 ? 3 : 1);
+    slider.value = clamped;
+    onChange(clamped);
+  });
+
+  const resetBtn = document.createElement('button');
+  resetBtn.textContent = 'R';
+  resetBtn.title = 'Reset to 0';
+  resetBtn.style.padding = '2px 6px';
+  resetBtn.style.fontSize = '11px';
+  resetBtn.style.minWidth = '24px';
+  resetBtn.style.cursor = 'pointer';
+  resetBtn.addEventListener('click', () => {
+    slider.value = 0;
+    num.value = (0).toFixed(step < 0.1 ? 3 : 1);
+    onChange(0);
+  });
+
+  row.append(lbl, slider, num, resetBtn);
+  panel.appendChild(row);
+
+  return { slider, num };
+}
+
+function addHeading(panel, text) {
+  const h = document.createElement('h3');
+  h.textContent = text;
+  panel.appendChild(h);
+}
+
+function updateSliderFromPose(pose) {
+  for (const [key, value] of Object.entries(pose)) {
+    if (sliderElements[key]) {
+      const { slider, num } = sliderElements[key];
+      slider.value = value;
+      num.value = (typeof value === 'number' ? value.toFixed(value < 0.1 ? 3 : 1) : value);
+    }
+  }
+}
+
+loadAndInitializeModel(scene).then((model) => {
+  wheatley = model;
+
+  // Load idle pose
+  const idlePose = getPose('idle');
+  wheatley.applyPose(idlePose);
+  currentPose = { ...idlePose };
+  targetPose = { ...idlePose };
+
+  buildControls();
+  updateSliderFromPose(currentPose);
+});
+
+function buildControls() {
+  const panel = document.getElementById('controls');
+  const pose = {};
+
+  const textarea = document.createElement('textarea');
+  textarea.id = 'pose-output';
+  textarea.readOnly = true;
+  textarea.placeholder = "Click 'Get Pose' to capture current values";
+  panel.appendChild(textarea);
+
+  const btnContainer = document.createElement('div');
+  btnContainer.style.display = 'grid';
+  btnContainer.style.gridTemplateColumns = '1fr 1fr';
+  btnContainer.style.gap = '6px';
+  btnContainer.style.marginBottom = '10px';
+
+  const btn = document.createElement('button');
+  btn.textContent = 'Get Pose';
+  btn.addEventListener('click', () => {
+    const state = wheatley.getState();
+    const round = (v) => Math.round(v * 1000) / 1000;
+
+    const lines = [];
+
+    // Root transforms
+    lines.push(`  'root.rotation.x': ${round(state.rootAngles.x)},`);
+    lines.push(`  'root.rotation.y': ${round(state.rootAngles.y)},`);
+    lines.push(`  'root.rotation.z': ${round(state.rootAngles.z)},`);
+    lines.push(`  'root.position.x': ${round(state.rootOffsets.x / MODEL_POSITION_SCALE)},`);
+    lines.push(`  'root.position.y': ${round(state.rootOffsets.y / MODEL_POSITION_SCALE)},`);
+    lines.push(`  'root.position.z': ${round(state.rootOffsets.z / MODEL_POSITION_SCALE)},`);
+
+    // Bone transforms
+    for (const boneName in state.bones) {
+      const angles = state.boneAngles[boneName];
+      const offsets = state.boneOffsets[boneName];
+      if (angles) {
+        lines.push(`  '${boneName}.rotation.x': ${round(angles.x)},`);
+        lines.push(`  '${boneName}.rotation.y': ${round(angles.y)},`);
+        lines.push(`  '${boneName}.rotation.z': ${round(angles.z)},`);
+      }
+      if (offsets) {
+        lines.push(`  '${boneName}.position.x': ${round(offsets.x)},`);
+        lines.push(`  '${boneName}.position.y': ${round(offsets.y)},`);
+        lines.push(`  '${boneName}.position.z': ${round(offsets.z)},`);
+      }
+    }
+
+    lines.push(`  'brightness': ${round(state.eyeMaterial?.emissiveIntensity || 0)}`);
+
+    const str = '{\n' + lines.join('\n') + '\n}';
+    textarea.value = str;
+    navigator.clipboard.writeText(str).catch(() => {});
+  });
+
+  const resetBtn = document.createElement('button');
+  resetBtn.textContent = 'Reset Pose';
+  resetBtn.addEventListener('click', () => {
+    const resetPose = getPose('idle');
+    targetPose = { ...resetPose };
+  });
+
+  btnContainer.append(btn, resetBtn);
+  panel.appendChild(btnContainer);
+
+  // Add sliders for bone controls
+  addHeading(panel, 'Model Controls');
+
+  for (const [label, boneName, axis, min, max, type = 'rotation'] of BONE_CONTROLS) {
+    if (boneName !== 'root') continue;
+
+    const step = type === 'translation' ? 0.01 : 0.1;
+    const poseKey = type === 'translation'
+      ? `${boneName}.position.${axis}`
+      : `${boneName}.rotation.${axis}`;
+
+    currentPose[poseKey] = 0;
+    targetPose[poseKey] = 0;
+
+    const { slider, num } = addRow(panel, label, min, max, step, 0, (val) => {
+      currentPose[poseKey] = val;
+      targetPose[poseKey] = val;
+      if (type === 'translation') {
+        wheatley.setRootPositionOffset(axis, val * MODEL_POSITION_SCALE);
+      } else {
+        wheatley.setRootRotationDeg(axis, val);
+      }
+    });
+
+    sliderElements[poseKey] = { slider, num };
+  }
+
+  addHeading(panel, 'Bone Controls');
+
+  for (const [label, boneName, axis, min, max, type = 'rotation'] of BONE_CONTROLS) {
+    if (boneName === 'root') continue;
+
+    const step = type === 'translation' ? 0.01 : 0.1;
+    const poseKey = type === 'translation'
+      ? `${boneName}.position.${axis}`
+      : `${boneName}.rotation.${axis}`;
+
+    currentPose[poseKey] = 0;
+    targetPose[poseKey] = 0;
+
+    const { slider, num } = addRow(panel, label, min, max, step, 0, (val) => {
+      currentPose[poseKey] = val;
+      targetPose[poseKey] = val;
+      if (type === 'translation') {
+        wheatley.setBonePositionOffset(boneName, axis, val);
+      } else {
+        wheatley.setBoneRotationDeg(boneName, axis, val);
+      }
+    });
+
+    sliderElements[poseKey] = { slider, num };
+  }
+
+  addHeading(panel, 'Eye Light');
+
+  const state = wheatley.getState();
+  if (state.eyeMaterial) {
+    currentPose['brightness'] = 3;
+    targetPose['brightness'] = 3;
+    const { slider, num } = addRow(panel, 'Brightness', 0, 20, 0.01, 3, (val) => {
+      currentPose['brightness'] = val;
+      targetPose['brightness'] = val;
+      wheatley.setBrightness(val);
+    });
+    sliderElements['brightness'] = { slider, num };
+  }
+
+  // Add pose buttons
+  addHeading(panel, 'Poses');
+
+  const poseButtonsContainer = document.createElement('div');
+  poseButtonsContainer.style.display = 'grid';
+  poseButtonsContainer.style.gridTemplateColumns = '1fr 1fr';
+  poseButtonsContainer.style.gap = '6px';
+
+  for (const poseName of listPoses()) {
+    const poseBtn = document.createElement('button');
+    poseBtn.textContent = poseName;
+    poseBtn.style.padding = '4px 0';
+    poseBtn.style.fontSize = '11px';
+    poseBtn.addEventListener('click', () => {
+      const pose = getPose(poseName);
+      targetPose = { ...pose };
+    });
+    poseButtonsContainer.appendChild(poseBtn);
+  }
+
+  panel.appendChild(poseButtonsContainer);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+(function animate() {
+  requestAnimationFrame(animate);
+
+  // Blend toward target pose
+  blendPoses(currentPose, targetPose);
+
+  // Apply pose with scaling for root positions
+  const scaledPose = {};
+  for (const [key, value] of Object.entries(currentPose)) {
+    if (key.startsWith('root.position.')) {
+      scaledPose[key] = value * MODEL_POSITION_SCALE;
+    } else {
+      scaledPose[key] = value;
+    }
+  }
+  wheatley.applyPose(scaledPose);
+  updateSliderFromPose(currentPose);
+
+  controls.update();
+  renderer.render(scene, camera);
+})();

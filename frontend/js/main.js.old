@@ -1,0 +1,213 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const canvas = document.getElementById('screen');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111111);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(80, 0, 0);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.enableRotate = false;
+controls.enableZoom = false;
+controls.enablePan = false;
+controls.target.set(0, 0.5, 0);
+
+const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambient);
+
+const key = new THREE.DirectionalLight(0xffffff, 1.5);
+key.position.set(2, 4, 3);
+key.castShadow = true;
+scene.add(key);
+
+// [label, boneName, axis, min, max, type]
+// type: 'rotation' (degrees, default) | 'translation' (units)
+const BONE_CONTROLS = [
+  ['Model Rotation X',  'root',                  'x', -180, 180],
+  ['Model Rotation Y',  'root',                  'y', -180, 180],
+  ['Model Rotation Z',  'root',                  'z', -180, 180],
+  ['Model Position X',  'root',                  'x', -5, 5, 'translation'],
+  ['Model Position Y',  'root',                  'y', -5, 5, 'translation'],
+  ['Model Position Z',  'root',                  'z', -5, 5, 'translation'],
+
+  ['Eye H',             'axel_center_y_07',      'y', -60,  60],
+  ['Eye V',             'axel_center_x_08',      'x', -45,  45],
+  ['Eye Spin',          'axel_center_z_06',      'z', -180, 180],
+  ['Lid Upper Up/Down', 'eyelid_upper_main_061', 'z', -30,  30],
+  ['Lid Lower Up/Down', 'eyelid_lower_main_067', 'z', -30,  30],
+  ['Handle Upper',      'handle_upper_02',       'z', -90,  90],
+  ['Handle Lower',      'handle_lower_04',       'z', -90,  90],
+  // ['Cog',               'cog_rotation_073',      'x', -180, 180],
+
+  ['Eye Retraction',         'eyeball_retract_09',    'x', -2, 0, 'translation'],
+
+  ['Eyelight X',        'eyelight_aimjoint_011', 'x', -180, 180],
+  ['Eyelight Y',        'eyelight_aimjoint_011', 'y', -180, 180],
+  ['Eyelight Z',        'eyelight_aimjoint_011', 'z', -180, 180],
+];
+
+new GLTFLoader().load('models/wheatley.glb', (gltf) => {
+  scene.add(gltf.scene);
+  buildControls(gltf.scene);
+});
+
+function addRow(panel, label, min, max, step, initial, onChange) {
+  const row = document.createElement('div');
+  row.className = 'ctrl-row';
+
+  const lbl = document.createElement('label');
+  lbl.textContent = label;
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = min;
+  slider.max = max;
+  slider.step = step;
+  slider.value = initial;
+
+  const num = document.createElement('input');
+  num.type = 'number';
+  num.min = min;
+  num.max = max;
+  num.step = step;
+  num.value = parseFloat(initial).toFixed(step < 0.1 ? 3 : 1);
+
+  slider.addEventListener('input', () => {
+    const v = parseFloat(slider.value);
+    num.value = v.toFixed(step < 0.1 ? 3 : 1);
+    onChange(v);
+  });
+
+  num.addEventListener('change', () => {
+    const clamped = Math.max(min, Math.min(max, parseFloat(num.value) || 0));
+    num.value = clamped.toFixed(step < 0.1 ? 3 : 1);
+    slider.value = clamped;
+    onChange(clamped);
+  });
+
+  row.append(lbl, slider, num);
+  panel.appendChild(row);
+}
+
+function addHeading(panel, text) {
+  const h = document.createElement('h3');
+  h.textContent = text;
+  panel.appendChild(h);
+}
+
+function buildControls(root) {
+  const panel = document.getElementById('controls');
+  const pose = {};
+
+  const textarea = document.createElement('textarea');
+  textarea.id = 'pose-output';
+  textarea.readOnly = true;
+  textarea.placeholder = "Click 'Get Pose' to capture current values";
+  panel.appendChild(textarea);
+
+  const btn = document.createElement('button');
+  btn.textContent = 'Get Pose';
+  btn.addEventListener('click', () => {
+    const round = (v) => Math.round(v * 1000) / 1000;
+    const lines = Object.entries(pose).map(([k, v]) => `    '${k}': ${round(v)}`);
+    const str = '{\n' + lines.join(',\n') + '\n}';
+    textarea.value = str;
+    navigator.clipboard.writeText(str).catch(() => {});
+  });
+  panel.appendChild(btn);
+
+  addHeading(panel, 'Model Controls');
+  addHeading(panel, 'Bone Controls');
+
+  const AXIS_X = new THREE.Vector3(1, 0, 0);
+  const AXIS_Y = new THREE.Vector3(0, 1, 0);
+  const AXIS_Z = new THREE.Vector3(0, 0, 1);
+
+  // Build shared per-bone state so multi-axis controls don't clobber each other.
+  const boneStates = {};
+  for (const [, boneName] of BONE_CONTROLS) {
+    if (boneStates[boneName]) continue;
+    const bone = boneName === 'root' ? root : root.getObjectByName(boneName);
+    if (!bone) continue;
+    boneStates[boneName] = {
+      bone,
+      initialQuat: bone.quaternion.clone(),
+      initialPos: bone.position.clone(),
+      deltaQuat: new THREE.Quaternion(),
+      qx: new THREE.Quaternion(),
+      qy: new THREE.Quaternion(),
+      qz: new THREE.Quaternion(),
+      angles:  { x: 0, y: 0, z: 0 },
+      offsets: { x: 0, y: 0, z: 0 },
+    };
+  }
+
+  for (const [label, boneName, axis, min, max, type = 'rotation'] of BONE_CONTROLS) {
+    const s = boneStates[boneName];
+    if (!s) continue;
+
+    const step = type === 'translation' ? 0.001 : 0.1;
+    const poseKey = type === 'translation'
+      ? `${boneName}.position.${axis}`
+      : `${boneName}.rotation.${axis}`;
+    pose[poseKey] = 0;
+
+    addRow(panel, label, min, max, step, 0, (val) => {
+      pose[poseKey] = val;
+      if (type === 'translation') {
+        s.offsets[axis] = val;
+        s.bone.position.copy(s.initialPos);
+        s.bone.position.x += s.offsets.x;
+        s.bone.position.y += s.offsets.y;
+        s.bone.position.z += s.offsets.z;
+      } else {
+        s.angles[axis] = val;
+        // Compose as independent fixed-axis rotations (extrinsic XYZ).
+        // Each slider always rotates around its original bone-local axis
+        // regardless of what the other sliders are set to.
+        s.qx.setFromAxisAngle(AXIS_X, THREE.MathUtils.degToRad(s.angles.x));
+        s.qy.setFromAxisAngle(AXIS_Y, THREE.MathUtils.degToRad(s.angles.y));
+        s.qz.setFromAxisAngle(AXIS_Z, THREE.MathUtils.degToRad(s.angles.z));
+        s.deltaQuat.copy(s.qz).multiply(s.qy).multiply(s.qx);
+        s.bone.quaternion.copy(s.initialQuat).multiply(s.deltaQuat);
+      }
+    });
+  }
+
+  addHeading(panel, 'Eye Light');
+
+  root.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mat = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mat.forEach((m) => {
+      if (m && m.name === 'personality_sphere_light_damaged') {
+        pose['brightness'] = m.emissiveIntensity;
+        addRow(panel, 'Brightness', 0, 10, 0.01, m.emissiveIntensity, (v) => {
+          pose['brightness'] = v;
+          m.emissiveIntensity = v;
+        });
+      }
+    });
+  });
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+(function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();

@@ -1,0 +1,100 @@
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+}
+
+canvas {
+  display: block;
+}
+
+#controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 500px;
+  height: 100vh;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.75);
+  padding: 12px 14px;
+  box-sizing: border-box;
+  color: #ddd;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+#pose-output {
+  width: 100%;
+  height: 120px;
+  background: #111;
+  color: #7cf;
+  border: 1px solid #444;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 11px;
+  padding: 6px;
+  box-sizing: border-box;
+  resize: vertical;
+  margin-bottom: 6px;
+}
+
+#controls button {
+  width: 100%;
+  padding: 5px 0;
+  background: #1c3a54;
+  color: #5af;
+  border: 1px solid #5af;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 12px;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+#controls button:hover {
+  background: #2a4f70;
+}
+
+#controls h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 6px;
+}
+
+.ctrl-row {
+  display: grid;
+  grid-template-columns: 130px 1fr 70px 24px;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.ctrl-row label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #bbb;
+}
+
+.ctrl-row input[type=range] {
+  width: 100%;
+  accent-color: #5af;
+  cursor: pointer;
+}
+
+.ctrl-row input[type=number] {
+  width: 70px;
+  background: #1a1a1a;
+  color: #7cf;
+  border: 1px solid #444;
+  border-radius: 3px;
+  padding: 2px 4px;
+  font-family: monospace;
+  font-size: 12px;
+  text-align: right;
+  box-sizing: border-box;
+}
