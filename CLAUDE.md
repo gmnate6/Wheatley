@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Rules
+
+- **Never commit unless explicitly told to.** The user will say "commit" when they want a commit made.
+
 ## Project Overview
 
 **Wheatley** is an interactive AI avatar system running on a Raspberry Pi 5. The AI (Claude or GPT—architecture is provider-agnostic) converses with users via speech, and a 3D model of Wheatley responds in real-time with synchronized animation, emotion, and voice (ElevenLabs).

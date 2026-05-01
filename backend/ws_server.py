@@ -1,6 +1,7 @@
 import asyncio
 import json
 import websockets
+import logger
 from config import WS_PORT
 
 _clients: set = set()
@@ -8,21 +9,21 @@ _ready = asyncio.Event()
 
 
 async def _handler(websocket):
-    print(f"[WS] Client connected ({len(_clients) + 1} total)")
     _clients.add(websocket)
+    logger.ws_connected(len(_clients))
     try:
         await websocket.wait_closed()
     finally:
         _clients.discard(websocket)
-        print(f"[WS] Client disconnected ({len(_clients)} remaining)")
+        logger.ws_disconnected(len(_clients))
 
 
 async def broadcast(data: dict):
     if not _clients:
-        print(f"[WS] broadcast skipped (no clients): {data}")
+        logger.ws_skipped(data)
         return
+    logger.ws_broadcast(data)
     msg = json.dumps(data)
-    print(f"[WS] broadcast → {msg}")
     await asyncio.gather(*[c.send(msg) for c in list(_clients)], return_exceptions=True)
 
 
@@ -33,5 +34,5 @@ async def wait_ready():
 async def start_server():
     async with websockets.serve(_handler, "localhost", WS_PORT):
         _ready.set()
-        print(f"[WS] Server listening on ws://localhost:{WS_PORT}")
+        logger.server_ready(WS_PORT)
         await asyncio.Future()

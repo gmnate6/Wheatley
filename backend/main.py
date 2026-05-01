@@ -1,4 +1,7 @@
 import asyncio
+import logger
+logger.init()  # open log file before any other import triggers logging
+
 from llm import ask, commit_turn, reset_history
 from tts import synthesize
 from audio import play_audio
@@ -14,17 +17,17 @@ async def handle_turn(user_input: str) -> str:
 
     Returns new user_input if interrupted, '' on normal completion.
     """
-    print(f"You: {user_input}")
     await broadcast({"state": "thinking"})
+    logger.state_change("thinking")
 
     queue: asyncio.Queue = asyncio.Queue()
     seg_count = 0
+    played_texts: list[str] = []  # text of every segment that started playing
 
     async def producer():
         nonlocal seg_count
         async for segment in ask(user_input):
             seg_count += 1
-            print(f"[LLM] Segment {seg_count}: pose={segment.get('pose')} gesture={segment.get('gesture')} energy={segment.get('energy')} text={segment.get('text')!r}")
             tts_task = asyncio.create_task(synthesize(segment["text"]))
             await queue.put((segment, tts_task))
         await queue.put(None)
@@ -38,9 +41,9 @@ async def handle_turn(user_input: str) -> str:
                 if item is None:
                     break
                 segment, tts_task = item
-                print(f"[TTS] Waiting for audio on segment {play_count + 1}...")
+                logger.tts_waiting(play_count + 1)
                 audio = await tts_task
-                print(f"[TTS] Got {len(audio)} bytes")
+                logger.tts_got(play_count + 1, len(audio))
 
                 await broadcast({
                     "pose": segment.get("pose", "idle"),
@@ -49,9 +52,17 @@ async def handle_turn(user_input: str) -> str:
                 })
 
                 play_count += 1
-                print(f"[Audio] Playing segment {play_count}")
+                played_texts.append(segment.get("text", ""))
+                logger.llm_segment(
+                    play_count,
+                    segment.get("text", ""),
+                    segment.get("pose", ""),
+                    segment.get("gesture", ""),
+                    segment.get("energy", 0.0),
+                )
+                logger.audio_playing(play_count)
                 await play_audio(audio, on_onset=lambda: broadcast({"onset": True}))
-                print(f"[Audio] Done segment {play_count}")
+                logger.audio_done(play_count)
 
                 pause_ms = segment.get("pause_after_ms", 0)
                 if pause_ms > 0:
@@ -88,15 +99,18 @@ async def handle_turn(user_input: str) -> str:
             except asyncio.CancelledError:
                 pass
 
+        commit_turn(user_input, " ".join(played_texts))
+        logger.interrupted()
         await broadcast({"state": "listening"})
+        logger.state_change("listening")
 
         # Monitor thread keeps recording until silence; wait for it
         raw = await audio_ready
         stop_monitor.set()
 
         if raw:
-            print("[Main] Interrupted — transcribing...")
             await broadcast({"state": "thinking"})
+            logger.state_change("thinking")
             return await transcribe_raw(raw)
         return ""
     else:
@@ -106,8 +120,8 @@ async def handle_turn(user_input: str) -> str:
             await play_task
         except asyncio.CancelledError:
             pass
-        commit_turn()
-        print("[Main] Response complete")
+        commit_turn(user_input, " ".join(played_texts))
+        logger.response_complete()
         return ""
 
 
@@ -121,9 +135,11 @@ async def main():
     try:
         while True:
             await broadcast({"state": "idle"})
+            logger.state_change("idle")
 
             def on_speech_start():
                 asyncio.run_coroutine_threadsafe(broadcast({"state": "listening"}), loop)
+                loop.call_soon_threadsafe(lambda: logger.state_change("listening"))
 
             user_input = await listen(on_speech_start=on_speech_start)
             if not user_input:

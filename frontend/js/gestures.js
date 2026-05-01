@@ -174,9 +174,9 @@ export function createEyeFlicker() {
 export function createAmbientTalk() {
   let velocity = 0;
   let position = 0;
-  const stiffness = 50;
+  const stiffness = 100;
   const damping = 20;
-  const impulseStrength = 100;
+  const impulseStrength = 200;
 
   return {
     impulse() {

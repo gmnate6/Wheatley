@@ -1,0 +1,257 @@
+[14:13:23.477] [WS] skipped (no clients): {"state": "idle"}
+[14:13:23.477] [State] → idle
+[14:13:23.835] [STT] Waiting for speech...
+[14:13:27.022] [STT] Speech detected
+[14:13:27.022] [State] → listening
+[14:13:27.022] [WS] → {"state": "listening"}
+[14:13:33.166] [STT] Transcribing...
+[14:13:33.663] [WS] → {"state": "thinking"}
+[14:13:33.663] [State] → thinking
+[14:13:36.676] [TTS] Waiting segment 1
+[14:13:37.494] [TTS] 15090B — segment 1
+[14:13:37.495] [WS] → {"pose": "excited", "gesture": "none", "energy": 0.8}
+[14:13:37.495] [Audio] Playing segment 1
+[14:13:37.538] [WS] → {"onset": true}
+[14:13:37.838] [WS] → {"onset": true}
+[14:13:37.979] [WS] → {"onset": true}
+[14:13:38.058] [WS] → {"onset": true}
+[14:13:38.514] [Audio] Done segment 1
+[14:13:38.666] [TTS] Waiting segment 2
+[14:13:38.666] [TTS] 27211B — segment 2
+[14:13:38.666] [WS] → {"pose": "excited", "gesture": "none", "energy": 0.7}
+[14:13:38.666] [Audio] Playing segment 2
+[14:13:38.771] [WS] → {"onset": true}
+[14:13:39.011] [WS] → {"onset": true}
+[14:13:39.511] [WS] → {"onset": true}
+[14:13:39.691] [WS] → {"onset": true}
+[14:13:39.911] [WS] → {"onset": true}
+[14:13:40.429] [Audio] Done segment 2
+[14:13:40.529] [TTS] Waiting segment 3
+[14:13:40.529] [TTS] 21777B — segment 3
+[14:13:40.530] [WS] → {"pose": "nervous", "gesture": "none", "energy": 0.5}
+[14:13:40.530] [Audio] Playing segment 3
+[14:13:40.574] [WS] → {"onset": true}
+[14:13:40.694] [WS] → {"onset": true}
+[14:13:41.094] [WS] → {"onset": true}
+[14:13:41.393] [WS] → {"onset": true}
+[14:13:41.514] [WS] → {"onset": true}
+[14:13:41.965] [Audio] Done segment 3
+[14:13:42.046] [TTS] Waiting segment 4
+[14:13:42.046] [TTS] 23449B — segment 4
+[14:13:42.046] [WS] → {"pose": "look_down", "gesture": "none", "energy": 0.4}
+[14:13:42.046] [Audio] Playing segment 4
+[14:13:42.069] [WS] → {"onset": true}
+[14:13:42.510] [WS] → {"onset": true}
+[14:13:42.650] [WS] → {"onset": true}
+[14:13:42.810] [WS] → {"onset": true}
+[14:13:42.890] [WS] → {"onset": true}
+[14:13:43.050] [WS] → {"onset": true}
+[14:13:43.587] [Audio] Done segment 4
+[14:13:43.707] [TTS] Waiting segment 5
+[14:13:43.707] [TTS] 18852B — segment 5
+[14:13:43.708] [WS] → {"pose": "excited", "gesture": "head_nod", "energy": 0.6}
+[14:13:43.708] [Audio] Playing segment 5
+[14:13:43.811] [WS] → {"onset": true}
+[14:13:43.992] [WS] → {"onset": true}
+[14:13:44.131] [WS] → {"onset": true}
+[14:13:44.392] [WS] → {"onset": true}
+[14:13:44.571] [WS] → {"onset": true}
+[14:13:44.692] [WS] → {"onset": true}
+[14:13:44.952] [Audio] Done segment 5
+[14:13:45.153] [TTS] Waiting segment 6
+[14:13:45.153] [TTS] 11328B — segment 6
+[14:13:45.153] [WS] → {"pose": "thinking", "gesture": "none", "energy": 0.5}
+[14:13:45.153] [Audio] Playing segment 6
+[14:13:45.216] [WS] → {"onset": true}
+[14:13:45.396] [WS] → {"onset": true}
+[14:13:45.536] [WS] → {"onset": true}
+[14:13:45.619] [WS] → {"onset": true}
+[14:13:45.934] [Audio] Done segment 6
+[14:13:46.014] [TTS] Waiting segment 7
+[14:13:46.014] [TTS] 18852B — segment 7
+[14:13:46.014] [WS] → {"pose": "thinking", "gesture": "none", "energy": 0.5}
+[14:13:46.014] [Audio] Playing segment 7
+[14:13:46.038] [WS] → {"onset": true}
+[14:13:46.138] [WS] → {"onset": true}
+[14:13:46.298] [WS] → {"onset": true}
+[14:13:46.418] [WS] → {"onset": true}
+[14:13:46.538] [WS] → {"onset": true}
+[14:13:46.758] [WS] → {"onset": true}
+[14:13:46.838] [WS] → {"onset": true}
+[14:13:47.299] [Audio] Done segment 7
+[14:13:47.451] [TTS] Waiting segment 8
+[14:13:47.451] [TTS] 20942B — segment 8
+[14:13:47.451] [WS] → {"pose": "thinking", "gesture": "none", "energy": 0.4}
+[14:13:47.451] [Audio] Playing segment 8
+[14:13:47.515] [WS] → {"onset": true}
+[14:13:47.635] [WS] → {"onset": true}
+[14:13:47.894] [WS] → {"onset": true}
+[14:13:48.175] [WS] → {"onset": true}
+[14:13:48.255] [WS] → {"onset": true}
+[14:13:48.356] [WS] → {"onset": true}
+[14:13:48.835] [Audio] Done segment 8
+[14:13:48.935] [TTS] Waiting segment 9
+[14:13:48.935] [TTS] 61902B — segment 9
+[14:13:48.935] [WS] → {"pose": "confused", "gesture": "none", "energy": 0.4}
+[14:13:48.935] [Audio] Playing segment 9
+[14:13:48.983] [WS] → {"onset": true}
+[14:13:49.262] [WS] → {"onset": true}
+[14:13:52.888] [Audio] Done segment 9
+[14:13:52.948] [TTS] Waiting segment 10
+[14:13:52.948] [TTS] 22613B — segment 10
+[14:13:52.948] [WS] → {"pose": "confused", "gesture": "none", "energy": 0.5}
+[14:13:52.949] [Audio] Playing segment 10
+[14:13:53.032] [WS] → {"onset": true}
+[14:13:53.172] [WS] → {"onset": true}
+[14:13:53.313] [WS] → {"onset": true}
+[14:13:53.472] [WS] → {"onset": true}
+[14:13:53.573] [WS] → {"onset": true}
+[14:13:53.792] [WS] → {"onset": true}
+[14:13:53.893] [WS] → {"onset": true}
+[14:13:54.424] [Audio] Done segment 10
+[14:13:54.544] [TTS] Waiting segment 11
+[14:13:54.544] [TTS] 33898B — segment 11
+[14:13:54.544] [WS] → {"pose": "pleased", "gesture": "none", "energy": 0.5}
+[14:13:54.545] [Audio] Playing segment 11
+[14:13:54.589] [WS] → {"onset": true}
+[14:13:54.689] [WS] → {"onset": true}
+[14:13:54.870] [WS] → {"onset": true}
+[14:13:54.990] [WS] → {"onset": true}
+[14:13:55.110] [WS] → {"onset": true}
+[14:13:55.591] [WS] → {"onset": true}
+[14:13:55.749] [WS] → {"onset": true}
+[14:13:55.850] [WS] → {"onset": true}
+[14:13:55.929] [WS] → {"onset": true}
+[14:13:56.069] [WS] → {"onset": true}
+[14:13:56.169] [WS] → {"onset": true}
+[14:13:56.349] [WS] → {"onset": true}
+[14:13:56.686] [Audio] Done segment 11
+[14:13:56.786] [TTS] Waiting segment 12
+[14:13:56.786] [TTS] 36824B — segment 12
+[14:13:56.786] [WS] → {"pose": "pleased", "gesture": "head_nod", "energy": 0.5}
+[14:13:56.786] [Audio] Playing segment 12
+[14:13:56.811] [WS] → {"onset": true}
+[14:13:56.931] [WS] → {"onset": true}
+[14:13:57.072] [WS] → {"onset": true}
+[14:13:57.332] [WS] → {"onset": true}
+[14:13:57.992] [WS] → {"onset": true}
+[14:13:58.091] [WS] → {"onset": true}
+[14:13:58.212] [WS] → {"onset": true}
+[14:13:58.351] [WS] → {"onset": true}
+[14:13:58.432] [WS] → {"onset": true}
+[14:13:58.591] [WS] → {"onset": true}
+[14:13:59.160] [Audio] Done segment 12
+[14:13:59.361] [TTS] Waiting segment 13
+[14:13:59.361] [TTS] 20942B — segment 13
+[14:13:59.361] [WS] → {"pose": "nervous", "gesture": "head_shake", "energy": 0.7}
+[14:13:59.361] [Audio] Playing segment 13
+[14:13:59.444] [WS] → {"onset": true}
+[14:13:59.825] [WS] → {"onset": true}
+[14:13:59.984] [WS] → {"onset": true}
+[14:14:00.105] [WS] → {"onset": true}
+[14:14:00.345] [WS] → {"onset": true}
+[14:14:00.739] [Audio] Done segment 13
+[14:14:00.819] [TTS] Waiting segment 14
+[14:14:00.819] [TTS] 20524B — segment 14
+[14:14:00.819] [WS] → {"pose": "excited", "gesture": "none", "energy": 0.7}
+[14:14:00.819] [Audio] Playing segment 14
+[14:14:00.923] [WS] → {"onset": true}
+[14:14:01.003] [WS] → {"onset": true}
+[14:14:01.103] [WS] → {"onset": true}
+[14:14:01.224] [WS] → {"onset": true}
+[14:14:01.323] [WS] → {"onset": true}
+[14:14:01.543] [WS] → {"onset": true}
+[14:14:02.189] [Audio] Done segment 14
+[14:14:02.270] [TTS] Waiting segment 15
+[14:14:02.270] [TTS] 22613B — segment 15
+[14:14:02.270] [WS] → {"pose": "excited", "gesture": "none", "energy": 0.7}
+[14:14:02.270] [Audio] Playing segment 15
+[14:14:02.373] [WS] → {"onset": true}
+[14:14:02.494] [WS] → {"onset": true}
+[14:14:02.754] [WS] → {"onset": true}
+[14:14:02.854] [WS] → {"onset": true}
+[14:14:03.014] [WS] → {"onset": true}
+[14:14:03.768] [Audio] Done segment 15
+[14:14:03.868] [TTS] Waiting segment 16
+[14:14:03.868] [TTS] 32226B — segment 16
+[14:14:03.868] [WS] → {"pose": "thinking", "gesture": "none", "energy": 0.6}
+[14:14:03.869] [Audio] Playing segment 16
+[14:14:03.973] [WS] → {"onset": true}
+[14:14:04.073] [WS] → {"onset": true}
+[14:14:04.154] [WS] → {"onset": true}
+[14:14:04.733] [WS] → {"onset": true}
+[14:14:05.153] [WS] → {"onset": true}
+[14:14:05.334] [WS] → {"onset": true}
+[14:14:05.454] [WS] → {"onset": true}
+[14:14:05.944] [Audio] Done segment 16
+[14:14:06.004] [TTS] Waiting segment 17
+[14:14:06.004] [TTS] 18852B — segment 17
+[14:14:06.004] [WS] → {"pose": "thinking", "gesture": "none", "energy": 0.5}
+[14:14:06.004] [Audio] Playing segment 17
+[14:14:06.028] [WS] → {"onset": true}
+[14:14:06.348] [WS] → {"onset": true}
+[14:14:06.488] [WS] → {"onset": true}
+[14:14:06.688] [WS] → {"onset": true}
+[14:14:06.888] [WS] → {"onset": true}
+[14:14:07.267] [Audio] Done segment 17
+[14:14:07.417] [TTS] Waiting segment 18
+[14:14:07.417] [TTS] 20942B — segment 18
+[14:14:07.417] [WS] → {"pose": "excited", "gesture": "head_nod", "energy": 0.8}
+[14:14:07.417] [Audio] Playing segment 18
+[14:14:07.481] [WS] → {"onset": true}
+[14:14:07.641] [WS] → {"onset": true}
+[14:14:07.781] [WS] → {"onset": true}
+[14:14:07.921] [WS] → {"onset": true}
+[14:14:08.161] [WS] → {"onset": true}
+[14:14:08.341] [WS] → {"onset": true}
+[14:14:08.803] [Audio] Done segment 18
+[14:14:08.923] [TTS] Waiting segment 19
+[14:14:08.923] [TTS] 24285B — segment 19
+[14:14:08.923] [WS] → {"pose": "pleased", "gesture": "head_nod", "energy": 0.6}
+[14:14:08.923] [Audio] Playing segment 19
+[14:14:09.007] [WS] → {"onset": true}
+[14:14:09.108] [WS] → {"onset": true}
+[14:14:09.268] [WS] → {"onset": true}
+[14:14:09.408] [WS] → {"onset": true}
+[14:14:09.809] [WS] → {"onset": true}
+[14:14:09.948] [WS] → {"onset": true}
+[14:14:10.189] [WS] → {"onset": true}
+[14:14:10.509] [Audio] Done segment 19
+[14:14:10.660] [TTS] Waiting segment 20
+[14:14:10.660] [TTS] 30137B — segment 20
+[14:14:10.660] [WS] → {"pose": "pleased", "gesture": "none", "energy": 0.5}
+[14:14:10.660] [Audio] Playing segment 20
+[14:14:10.764] [WS] → {"onset": true}
+[14:14:10.924] [WS] → {"onset": true}
+[14:14:11.004] [WS] → {"onset": true}
+[14:14:11.384] [WS] → {"onset": true}
+[14:14:11.604] [WS] → {"onset": true}
+[14:14:11.704] [WS] → {"onset": true}
+[14:14:12.044] [WS] → {"onset": true}
+[14:14:12.325] [WS] → {"onset": true}
+[14:14:12.600] [Audio] Done segment 20
+[14:14:12.680] [TTS] Waiting segment 21
+[14:14:12.680] [TTS] 33898B — segment 21
+[14:14:12.680] [WS] → {"pose": "pleased", "gesture": "none", "energy": 0.5}
+[14:14:12.681] [Audio] Playing segment 21
+[14:14:12.745] [WS] → {"onset": true}
+[14:14:12.865] [WS] → {"onset": true}
+[14:14:13.026] [WS] → {"onset": true}
+[14:14:13.385] [WS] → {"onset": true}
+[14:14:13.586] [WS] → {"onset": true}
+[14:14:13.765] [WS] → {"onset": true}
+[14:14:14.045] [WS] → {"onset": true}
+[14:14:14.861] [Audio] Done segment 21
+[14:14:15.062] [TTS] Waiting segment 22
+[14:14:15.062] [TTS] 10075B — segment 22
+[14:14:15.062] [WS] → {"pose": "pleased", "gesture": "none", "energy": 0.6}
+[14:14:15.062] [Audio] Playing segment 22
+[14:14:15.145] [WS] → {"onset": true}
+[14:14:15.225] [WS] → {"onset": true}
+[14:14:15.554] [WS] → {"state": "listening"}
+[14:14:15.554] [State] → listening
+[14:14:18.070] [WS] → {"state": "thinking"}
+[14:14:18.070] [State] → thinking
+[14:14:18.070] [STT] Transcribing...
+[14:14:18.807] [WS] → {"state": "thinking"}
+[14:14:18.807] [State] → thinking

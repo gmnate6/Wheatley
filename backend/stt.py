@@ -2,6 +2,7 @@ import asyncio
 import threading
 import numpy as np
 import pyaudio
+import logger
 from faster_whisper import WhisperModel
 from config import (
     STT_MODEL, STT_SILENCE_RMS,
@@ -11,9 +12,9 @@ from config import (
 SAMPLE_RATE = 16000
 CHUNK_SIZE = 512  # ~32ms per chunk at 16kHz
 
-print(f"[STT] Loading Whisper '{STT_MODEL}'...")
+logger.model_loading(STT_MODEL)
 _model = WhisperModel(STT_MODEL, device="cpu", compute_type="int8")
-print("[STT] Model ready")
+logger.model_ready()
 
 _pa: pyaudio.PyAudio | None = None
 
@@ -21,7 +22,17 @@ _pa: pyaudio.PyAudio | None = None
 def _get_pa() -> pyaudio.PyAudio:
     global _pa
     if _pa is None:
-        _pa = pyaudio.PyAudio()
+        # ALSA writes probe errors directly to fd 2; redirect around init to suppress them
+        import os
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        saved = os.dup(2)
+        os.dup2(devnull, 2)
+        os.close(devnull)
+        try:
+            _pa = pyaudio.PyAudio()
+        finally:
+            os.dup2(saved, 2)
+            os.close(saved)
     return _pa
 
 
@@ -52,7 +63,7 @@ def _capture_if_speech(
 
     try:
         if verbose:
-            print("[STT] Waiting for speech...")
+            logger.stt_waiting()
         while stop is None or not stop.is_set():
             data = stream.read(CHUNK_SIZE, exception_on_overflow=False)
             level = _rms(data)
@@ -61,7 +72,7 @@ def _capture_if_speech(
                 if level > STT_SILENCE_RMS:
                     in_speech = True
                     silent_chunks = 0
-                    print("[STT] Speech detected")
+                    logger.stt_detected()
                     if on_speech_start:
                         on_speech_start()
                     frames.append(data)
@@ -96,9 +107,9 @@ async def listen(on_speech_start=None) -> str:
     )
     if not raw:
         return ""
-    print("[STT] Transcribing...")
+    logger.stt_transcribing()
     text = await loop.run_in_executor(None, _transcribe, raw)
-    print(f"[STT] Heard: {text!r}")
+    logger.you_said(text)
     return text
 
 
@@ -106,9 +117,9 @@ async def start_interrupt_monitor() -> tuple[threading.Event, asyncio.Event, asy
     """Start background mic monitor for use during playback. Returns immediately.
 
     Returns:
-        stop          - set to cancel the monitor thread
+        stop           - set to cancel the monitor thread
         speech_started - asyncio.Event, fires the instant speech is detected
-        audio_ready   - asyncio.Future[bytes | None], resolves when user stops talking
+        audio_ready    - asyncio.Future[bytes | None], resolves when user stops talking
     """
     loop = asyncio.get_event_loop()
     stop = threading.Event()
@@ -163,6 +174,7 @@ async def start_interrupt_monitor() -> tuple[threading.Event, asyncio.Event, asy
 
 async def transcribe_raw(raw: bytes) -> str:
     loop = asyncio.get_event_loop()
+    logger.stt_transcribing()
     text = await loop.run_in_executor(None, _transcribe, raw)
-    print(f"[STT] Transcribed: {text!r}")
+    logger.you_said(text)
     return text
