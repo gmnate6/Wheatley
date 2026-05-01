@@ -180,22 +180,34 @@ Two layers of gesture run every frame and are merged additively on top of the bl
 
 ### Backend (Not Yet Implemented)
 
-Expected structure:
-- `backend/`: LLM interface (provider-agnostic, likely Python)
-- WebSocket server that sends `{pose, gesture, energy}` events to frontend
-- Microphone → speech-to-text pipeline
-- LLM JSONL streaming and parsing
-- ElevenLabs TTS integration with segment pipelining
-- Audio playback on Pi speakers with `pause_after_ms` timing
+```
+backend/
+  main.py        # entry point — wires all components, runs asyncio event loop
+  ws_server.py   # WebSocket server (sends pose/gesture/energy + state events to frontend)
+  stt.py         # mic capture (PyAudio) + VAD (Silero) + transcription (faster-whisper)
+  llm.py         # Claude streaming → parses JSONL lines from response
+  tts.py         # ElevenLabs TTS — fetches audio per segment, pipelines next segment
+  audio.py       # audio playback (pygame) + interruption support
+  config.py      # env vars: ANTHROPIC_API_KEY, ELEVENLABS_API_KEY, voice ID, etc.
+```
+
+**Technology choices:**
+- Language: Python (asyncio throughout)
+- STT: `faster-whisper` (local, ARM-optimized, runs on Pi)
+- VAD: `silero-vad` via faster-whisper integration — detects end-of-speech by silence timeout
+- LLM: Claude via Anthropic SDK with streaming
+- TTS: ElevenLabs API
+- Mic input: `PyAudio`
+- Audio playback: `pygame.mixer` (cross-platform, handles MP3 from ElevenLabs directly)
+- WebSocket: `websockets` library (asyncio)
+
+**Frontend/backend are always co-located** — both run on the same device (Pi in prod, dev machine while testing). WebSocket connects to `ws://localhost:PORT`.
 
 ## Important Design Notes
 
-### Provider-Agnostic LLM
+### LLM Provider
 
-The backend should abstract away the LLM provider:
-- Define an interface: `LLM.ask(prompt) → generator[response_chunk]`
-- Implement adapters for Claude (Anthropic SDK) and GPT (OpenAI SDK)
-- Switch providers by swapping the adapter; frontend never knows the difference
+The backend uses **Claude** (Anthropic SDK) as the LLM. API key is stored in an environment variable (`ANTHROPIC_API_KEY`). Use the latest capable model (currently `claude-sonnet-4-6` or newer). Keep the LLM call abstracted behind an interface in case the provider changes later.
 
 ### Hardware Constraints
 
@@ -210,21 +222,28 @@ The backend should abstract away the LLM provider:
 ### Audio Handling
 
 The backend owns all audio:
-- Receives mic input, does speech-to-text
-- Streams LLM response as JSONL
+- Captures mic input via PyAudio; Silero VAD detects speech start/end (silence timeout triggers end)
+- Transcribes with faster-whisper (local, no API cost)
+- Streams LLM response as JSONL via Claude API
 - Sends each segment's `text` to ElevenLabs; pipelines the next segment's request while current audio plays
-- Plays audio on Pi speakers
+- Plays audio via pygame.mixer (works on desktop now; Pi speaker setup TBD)
 - Sends `{pose, gesture, energy}` to frontend just before playing each segment
 - Frontend never handles audio
 
+### ElevenLabs Setup
+
+ElevenLabs is used for TTS. Voice setup is TBD — user is new to ElevenLabs and will select/create a voice when building the TTS module. API key stored in `ELEVENLABS_API_KEY` env var.
+
 ## Next Steps & Priorities
 
-1. **Backend Setup**:
-   - Implement WebSocket server
-   - Integrate LLM provider (start with Claude, abstract for GPT)
-   - Implement speech-to-text
-   - Stream LLM JSONL, pipeline ElevenLabs TTS requests, play audio with `pause_after_ms` timing
-   - Send `{pose, gesture, energy}` to frontend per segment
+1. **Backend Setup** (build in this order):
+   - `config.py` — env vars and constants
+   - `ws_server.py` — WebSocket server skeleton
+   - `stt.py` — mic + VAD + faster-whisper transcription
+   - `llm.py` — Claude streaming + JSONL parsing
+   - `tts.py` — ElevenLabs TTS + pipelining (walk user through ElevenLabs voice setup)
+   - `audio.py` — pygame playback + interruption
+   - `main.py` — wire everything together
 
 2. **WebSocket Integration (Frontend)**:
    - Connect to backend WebSocket
