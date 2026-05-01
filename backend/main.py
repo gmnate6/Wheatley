@@ -1,5 +1,5 @@
 import asyncio
-from llm import ask, reset_history
+from llm import ask, commit_turn, reset_history
 from tts import synthesize
 from audio import play_audio
 from ws_server import start_server, broadcast, wait_ready
@@ -106,6 +106,7 @@ async def handle_turn(user_input: str) -> str:
             await play_task
         except asyncio.CancelledError:
             pass
+        commit_turn()
         print("[Main] Response complete")
         return ""
 

@@ -4,11 +4,37 @@ from config import ANTHROPIC_API_KEY, CLAUDE_MODEL, MAX_RESPONSE_TOKENS
 from prompts import SYSTEM_PROMPT
 
 _client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY)
-_history = []
+_history: list[dict] = []
+
+# Staged turn — set during ask(), committed only on uninterrupted completion
+_pending_user: str | None = None
+_pending_assistant: str | None = None
+
+
+def commit_turn():
+    """Add the last turn to persistent history. Call only if the response completed without interruption."""
+    global _pending_user, _pending_assistant
+    if _pending_user is not None and _pending_assistant is not None:
+        _history.append({"role": "user", "content": _pending_user})
+        _history.append({"role": "assistant", "content": _pending_assistant})
+    _pending_user = None
+    _pending_assistant = None
+
+
+def reset_history():
+    global _pending_user, _pending_assistant
+    _history.clear()
+    _pending_user = None
+    _pending_assistant = None
 
 
 async def ask(user_text: str):
-    _history.append({"role": "user", "content": user_text})
+    global _pending_user, _pending_assistant
+    _pending_user = user_text
+    _pending_assistant = None
+
+    # Build messages without mutating _history — we commit only on success
+    messages = _history + [{"role": "user", "content": user_text}]
     buffer = ""
     full_response = ""
 
@@ -20,7 +46,7 @@ async def ask(user_text: str):
             "text": SYSTEM_PROMPT,
             "cache_control": {"type": "ephemeral"},
         }],
-        messages=_history,
+        messages=messages,
     ) as stream:
         async for text in stream.text_stream:
             buffer += text
@@ -41,8 +67,5 @@ async def ask(user_text: str):
             except json.JSONDecodeError:
                 pass
 
-    _history.append({"role": "assistant", "content": full_response})
-
-
-def reset_history():
-    _history.clear()
+    # Only reached if the generator is fully exhausted (no interruption mid-stream)
+    _pending_assistant = full_response
