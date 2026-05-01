@@ -1,11 +1,21 @@
 body {
   margin: 0;
   overflow: hidden;
-  background: black;
+  background: radial-gradient(ellipse at 50% 45%, #0a1a3a 0%, #050d1f 55%, #000000 100%);
 }
 
 canvas {
   display: block;
+}
+
+#crt-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10;
 }
 
 #controls {

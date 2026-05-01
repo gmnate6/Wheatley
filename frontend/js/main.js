@@ -5,6 +5,7 @@ import { getPose, listPoses } from './poses.js';
 import { createGesture, createEyeFlicker, createSway, createAmbientTalk, GESTURE_REGISTRY } from './gestures.js';
 
 const DEV = false;
+const CRT_EFFECT = true;
 const WS_URL = 'ws://localhost:8765';
 
 const MODEL_POSITION_SCALE = 10;
@@ -57,13 +58,12 @@ function blendPoses(current, target) {
 }
 
 const canvas = document.getElementById('screen');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(window.devicePixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x111111);
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 10000);
 camera.position.set(80, 0, 0);
@@ -372,7 +372,77 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (CRT_EFFECT) resizeCRT();
 });
+
+// --- CRT effect ---
+let crtCtx, noiseCanvas, noiseCtx;
+
+function resizeCRT() {
+  const overlay = document.getElementById('crt-overlay');
+  overlay.width = window.innerWidth;
+  overlay.height = window.innerHeight;
+  noiseCanvas.width  = Math.ceil(window.innerWidth  / 2);
+  noiseCanvas.height = Math.ceil(window.innerHeight / 2);
+}
+
+function initCRT() {
+  const overlay = document.getElementById('crt-overlay');
+  crtCtx = overlay.getContext('2d');
+  noiseCanvas = document.createElement('canvas');
+  noiseCtx = noiseCanvas.getContext('2d');
+  resizeCRT();
+}
+
+function drawCRT(time) {
+  const w = crtCtx.canvas.width;
+  const h = crtCtx.canvas.height;
+  const nw = noiseCanvas.width;
+  const nh = noiseCanvas.height;
+
+  crtCtx.clearRect(0, 0, w, h);
+
+  // Film grain — half-resolution noise scaled up
+  const imgData = noiseCtx.createImageData(nw, nh);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = (Math.random() * 65) | 0;
+    d[i] = v; d[i + 1] = v; d[i + 2] = v;
+    d[i + 3] = (Math.random() * 95) | 0;
+  }
+  noiseCtx.putImageData(imgData, 0, 0);
+  crtCtx.drawImage(noiseCanvas, 0, 0, w, h);
+
+  // Scanlines
+  crtCtx.fillStyle = 'rgba(0,0,0,0.11)';
+  for (let y = 0; y < h; y += 3) {
+    crtCtx.fillRect(0, y, w, 1);
+  }
+
+  // Rolling bright band
+  const bandY = ((time * 0.18) % (h + 60)) - 30;
+  const bandGrad = crtCtx.createLinearGradient(0, bandY - 30, 0, bandY + 30);
+  bandGrad.addColorStop(0,   'rgba(255,255,255,0)');
+  bandGrad.addColorStop(0.5, 'rgba(255,255,255,0.04)');
+  bandGrad.addColorStop(1,   'rgba(255,255,255,0)');
+  crtCtx.fillStyle = bandGrad;
+  crtCtx.fillRect(0, bandY - 30, w, 60);
+
+  // Vignette
+  const vgGrad = crtCtx.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, h * 0.9);
+  vgGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  vgGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
+  crtCtx.fillStyle = vgGrad;
+  crtCtx.fillRect(0, 0, w, h);
+
+  // Occasional full-screen flicker
+  if (Math.random() < 0.04) {
+    crtCtx.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`;
+    crtCtx.fillRect(0, 0, w, h);
+  }
+}
+
+if (CRT_EFFECT) initCRT();
 
 (function animate() {
   requestAnimationFrame(animate);
@@ -404,4 +474,5 @@ window.addEventListener('resize', () => {
 
   controls.update();
   renderer.render(scene, camera);
+  if (CRT_EFFECT) drawCRT(now);
 })();
