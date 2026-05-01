@@ -4,6 +4,9 @@ import { loadAndInitializeModel } from './wheatleyModel.js';
 import { getPose, listPoses } from './poses.js';
 import { createGesture, createEyeFlicker, createSway, GESTURE_REGISTRY } from './gestures.js';
 
+const DEV = false;
+const WS_URL = 'ws://localhost:8765';
+
 const MODEL_POSITION_SCALE = 10;
 
 const BONE_CONTROLS = [
@@ -153,15 +156,42 @@ function updateSliderFromPose(pose) {
 loadAndInitializeModel(scene).then((model) => {
   wheatley = model;
 
-  // Load idle pose
   const idlePose = getPose('idle');
   wheatley.applyPose(idlePose);
   currentPose = { ...idlePose };
   targetPose = { ...idlePose };
 
-  buildControls();
-  updateSliderFromPose(currentPose);
+  if (DEV) {
+    buildControls();
+    updateSliderFromPose(currentPose);
+  } else {
+    document.getElementById('controls').style.display = 'none';
+    connectWebSocket();
+  }
 });
+
+function connectWebSocket() {
+  const ws = new WebSocket(WS_URL);
+
+  ws.addEventListener('message', (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+
+    if (msg.state !== undefined) {
+      const pose = getPose(msg.state);
+      if (pose) targetPose = { ...pose };
+    } else if (msg.pose !== undefined) {
+      const pose = getPose(msg.pose);
+      if (pose) targetPose = { ...pose };
+      gestureInstance = createGesture(msg.gesture ?? 'none');
+      currentEnergy = msg.energy ?? currentEnergy;
+    }
+  });
+
+  ws.addEventListener('close', () => {
+    setTimeout(connectWebSocket, 2000);
+  });
+}
 
 function buildControls() {
   const panel = document.getElementById('controls');
@@ -366,7 +396,7 @@ window.addEventListener('resize', () => {
   }
 
   wheatley.applyPose(scaledPose);
-  updateSliderFromPose(currentPose);
+  if (DEV) updateSliderFromPose(currentPose);
 
   controls.update();
   renderer.render(scene, camera);
